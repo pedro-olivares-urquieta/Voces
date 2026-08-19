@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Voces</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Voces</h1>
+        <p class="tag">Tu PC habla con el asistente local · sin APIs de pago</p>
+      </div>
+      <div id="state" class="state">IDLE</div>
+    </header>
+
+    <p class="banner" id="banner">
+      El micrófono y los parlantes son los de <strong>este dispositivo</strong> (el navegador).
+    </p>
+
+    <section class="stage">
+      <button type="button" id="talk" class="orb" aria-pressed="false">
+        <span class="orb-icon">🎤</span>
+        <span class="orb-label" id="talkLabel">Hablar</span>
+      </button>
+      <div class="meter"><i id="meter"></i></div>
+      <p class="hint" id="hint">Pulsa Hablar. En demo, el navegador transcribe en español.</p>
+    </section>
+
+    <section class="chat" id="chat" aria-live="polite"></section>
+
+    <section class="composer">
+      <label class="sr" for="say">Simular lo que dije</label>
+      <textarea id="say" rows="2" placeholder="O escribe aquí: Hola, ¿me escuchas?"></textarea>
+      <button type="button" id="send">Enviar</button>
+    </section>
+
+    <details class="settings">
+      <summary>Ajustes</summary>
+      <div class="controls">
+        <button type="button" id="clear">Clear conversation</button>
+        <label><input type="checkbox" id="spk" /> Speaker verification</label>
+        <label><input type="checkbox" id="debug" /> Debug</label>
+        <label>Perfil
+          <select id="profile">
+            <option value="fast">FAST</option>
+            <option value="balanced" selected>BALANCED</option>
+            <option value="quality">QUALITY</option>
+          </select>
+        </label>
+      </div>
+      <p class="meta" id="meta">perfil —</p>
+      <pre id="metrics" class="metrics"></pre>
+    </details>
+  </div>
+  <script src="/static/app.js?v=20260819b"></script>
+</body>
+</html>

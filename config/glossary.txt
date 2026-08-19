@@ -1,0 +1,41 @@
+# Glosario de español chileno, nombres propios y vocabulario técnico/musical.
+# Una entrada por línea. Formato: forma_escuchada<TAB>forma_canónica
+# Las formas canónicas también se inyectan como contexto/hotwords de ASR.
+# No reescribe significado: solo corrige grafía y nombres conocidos.
+
+weon	weón
+weón	weón
+weones	weones
+wea	wea
+cachai	cachai
+al tiro	al tiro
+bacan	bacán
+bacán	bacán
+lucas	lucas
+pega	pega
+compadre	compadre
+po	po
+fome	fome
+pololo	pololo
+polola	polola
+carrete	carrete
+once	once
+completo	completo
+
+forti gueit	FortiGate
+fortigate	FortiGate
+forti gate	FortiGate
+sentinel one	SentinelOne
+sentinelone	SentinelOne
+action one	Action1
+action1	Action1
+midi	MIDI
+markbass	Markbass
+aguilar	Aguilar
+bergonzi	Bergonzi
+thelonious	Thelonious
+musicman	MusicMan
+music man	MusicMan
+jazz bass	Jazz Bass
+jazzbass	Jazz Bass
+nova	Nova
