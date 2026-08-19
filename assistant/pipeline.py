@@ -366,6 +366,9 @@ class VoicePipeline:
             pass
         self.emit("synthesizing", text=text)
         self.emit("speak_text", text=text)
+        expect = getattr(self.rt.sink, "set_expected_speech", None)
+        if callable(expect):
+            expect(text)
         t0 = time.perf_counter()
         try:
             audio = self.rt.tts.synthesize(text, turn)

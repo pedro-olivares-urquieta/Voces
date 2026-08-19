@@ -18,7 +18,6 @@
 
     <p class="banner" id="banner">
       El micrófono y los parlantes son los de <strong>este dispositivo</strong> (el navegador).
-      El cerebro (VAD, Whisper, LLM, Piper) corre en el servidor. Funciona por HTTPS público.
     </p>
 
     <section class="stage">
@@ -27,7 +26,7 @@
         <span class="orb-label" id="talkLabel">Hablar</span>
       </button>
       <div class="meter"><i id="meter"></i></div>
-      <p class="hint" id="hint">Pulsa Hablar y permite el micrófono. Calla un momento al terminar: el VAD cierra el turno.</p>
+      <p class="hint" id="hint">Pulsa Hablar. En demo, el navegador transcribe en español.</p>
     </section>
 
     <section class="chat" id="chat" aria-live="polite"></section>
@@ -56,6 +55,6 @@
       <pre id="metrics" class="metrics"></pre>
     </details>
   </div>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20260819b"></script>
 </body>
 </html>

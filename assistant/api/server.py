@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from typing import Any
 
 import numpy as np
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 
 from assistant.config import PROJECT_ROOT, AppConfig, load_config
 from assistant.logging_setup import setup_logging
@@ -19,13 +23,51 @@ from assistant.runtime import build_runtime
 WEB_DIR = PROJECT_ROOT / "web"
 
 
+class _NoStoreUI(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next) -> Response:
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+
+def _bind_pipeline_events(app: FastAPI) -> None:
+    """Un solo listener. El WS no debe registrar otro (triplicaba las burbujas)."""
+    if getattr(app.state, "events_bound", False):
+        return
+    pipe: VoicePipeline | None = app.state.pipeline
+    if pipe is None:
+        return
+    loop = asyncio.get_running_loop()
+
+    def forward(event: str, payload: dict[str, Any]) -> None:
+        message = json.dumps({"type": event, **payload}, ensure_ascii=False, default=str)
+        asyncio.run_coroutine_threadsafe(_broadcast(app, message), loop)
+
+    pipe.on_event(forward)
+    sink = getattr(getattr(pipe, "rt", None), "sink", None)
+    bind = getattr(sink, "bind", None)
+    if callable(bind):
+        bind(pipe.emit)
+    app.state.events_bound = True
+
+
 def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = None) -> FastAPI:
     cfg = cfg or load_config()
-    app = FastAPI(title="Voces", docs_url=None, redoc_url=None)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        _bind_pipeline_events(app)
+        yield
+
+    app = FastAPI(title="Voces", docs_url=None, redoc_url=None, lifespan=lifespan)
+    app.add_middleware(_NoStoreUI)
     app.state.cfg = cfg
     app.state.pipeline = pipeline
     app.state.clients: list[WebSocket] = []
     app.state.dummy = False
+    app.state.events_bound = False
 
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
@@ -71,19 +113,6 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
     async def ws_endpoint(ws: WebSocket) -> None:
         await ws.accept()
         app.state.clients.append(ws)
-        loop = asyncio.get_running_loop()
-
-        def forward(event: str, payload: dict[str, Any]) -> None:
-            message = json.dumps({"type": event, **payload}, ensure_ascii=False, default=str)
-            asyncio.run_coroutine_threadsafe(_broadcast(app, message), loop)
-
-        pipe: VoicePipeline | None = app.state.pipeline
-        if pipe is not None:
-            pipe.on_event(forward)
-            sink = getattr(pipe.rt, "sink", None)
-            bind = getattr(sink, "bind", None)
-            if callable(bind):
-                bind(pipe.emit)
         try:
             while True:
                 message = await ws.receive()
@@ -108,6 +137,9 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
 
 
 async def _handle_pcm(app: FastAPI, data: bytes) -> None:
+    # En demo sin Whisper el PCM no se transcribe: se ignora (el navegador manda el texto).
+    if getattr(app.state, "dummy", False):
+        return
     pipe: VoicePipeline | None = app.state.pipeline
     if pipe is None:
         return
@@ -152,6 +184,10 @@ async def _handle_command(app: FastAPI, msg: dict[str, Any]) -> None:
         cfg.set("profile", str(msg.get("value", "balanced")))
     elif action == "debug":
         cfg.set("app.debug", bool(msg.get("value", False)))
+    elif action == "playback_done" and pipe is not None:
+        done = getattr(getattr(pipe.rt, "sink", None), "notify_client_done", None)
+        if callable(done):
+            done()
     elif action == "simulate" and pipe is not None:
         if not pipe.running.is_set():
             pipe.start()
@@ -175,7 +211,7 @@ def serve(
     cfg = cfg or load_config()
     setup_logging(str(cfg.get("app.log_level", "INFO")))
     source = PushAudioSource()
-    sink = BrowserSink()
+    sink = BrowserSink(await_client=True)
     rt = build_runtime(cfg, source=source, sink=sink, force_dummy=dummy)
     pipe = VoicePipeline(rt)
     sink.bind(pipe.emit)

@@ -92,7 +92,7 @@ El micrófono y los parlantes son los **del navegador de tu computador**. El ser
 python -m assistant.main --ui --dummy --host 0.0.0.0 --port 8765
 ```
 
-Abre `http://127.0.0.1:8765` (en tu Windows, el mismo comando). Pulsa **Hablar**, permite el mic, habla, espera el silencio. La respuesta suena en tus parlantes (voz del sistema en modo demo; Piper cuando hay modelos).
+Abre `http://127.0.0.1:8765` (en tu Windows, el mismo comando). Pulsa **Hablar**, permite el mic, habla, espera el silencio. En `--dummy` el **navegador** transcribe (Web Speech, español) y habla la respuesta; no se inventa una frase fija. Con modelos, Whisper + Piper en el servidor.
 
 Para un enlace HTTPS público (túnel clickeable, celular o cualquier PC):
 

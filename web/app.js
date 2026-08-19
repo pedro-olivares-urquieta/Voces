@@ -22,6 +22,7 @@ const ICONS = {
 };
 
 let ws;
+let reconnectTimer;
 let dummy = true;
 let live = false;
 let sendingMic = false;
@@ -30,14 +31,39 @@ let micStream;
 let processor;
 let playCtx;
 let speaking = false;
+let rec;
+let recActive = false;
+let lastBubble = { role: "", text: "" };
+let lastHeard = "";
+let speakQueue = [];
+let speakBusy = false;
+let speakGen = 0;
+
+function speechCtor() {
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function pickSpeechLang() {
+  const nav = String(navigator.language || "").replace("_", "-");
+  if (/^es/i.test(nav)) return nav;
+  return "es-MX";
+}
 
 function connect() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => send({ action: "start" });
-  ws.onclose = () => setTimeout(connect, 800);
-  ws.onmessage = (ev) => onMessage(JSON.parse(ev.data));
+  ws.onclose = () => {
+    ws = null;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connect, 800);
+  };
+  ws.onmessage = (ev) => {
+    if (typeof ev.data !== "string") return;
+    onMessage(JSON.parse(ev.data));
+  };
 }
 
 function send(payload) {
@@ -46,6 +72,8 @@ function send(payload) {
 
 function addBubble(role, text) {
   if (!text) return;
+  if (role === lastBubble.role && text === lastBubble.text) return;
+  lastBubble = { role, text };
   const div = document.createElement("div");
   div.className = `bubble ${role}`;
   div.innerHTML = `<span class="who">${role === "user" ? "Tú" : "Nova"}</span>${escapeHtml(text)}`;
@@ -71,16 +99,24 @@ function onMessage(msg) {
   if (msg.type === "playback") {
     if (!dummy && msg.pcm_b64) playPcm(msg.pcm_b64, msg.sample_rate || 16000);
   }
-  if (msg.type === "speaking") {
-    speaking = true;
-    sendingMic = false;
+  if (msg.type === "speaking" || msg.type === "synthesizing" || msg.type === "speak_text") {
+    holdMic(true);
   }
-  if (msg.type === "listening" || msg.state === "LISTENING") {
-    speaking = false;
-    if (live) sendingMic = true;
+  if (msg.type === "listening") {
+    if (!speakBusy && speakQueue.length === 0) {
+      lastHeard = "";
+      holdMic(false);
+    }
   }
   if (msg.type === "metrics") $("metrics").textContent = JSON.stringify(msg, null, 2);
   if (msg.type === "unknown_speaker") addBubble("bot", `UNKNOWN SPEAKER  score=${Number(msg.score).toFixed(3)}`);
+}
+
+function holdMic(off) {
+  speaking = off;
+  sendingMic = live && !off && !dummy;
+  if (off) stopBrowserAsr();
+  else if (live && dummy && !recActive) startBrowserAsr();
 }
 
 function pickVoice() {
@@ -94,12 +130,31 @@ function pickVoice() {
 
 function maybeSpeak(text) {
   if (!text || !dummy) return;
-  speechSynthesis.cancel();
+  speakQueue.push(text);
+  pumpSpeak();
+}
+
+function pumpSpeak() {
+  if (speakBusy) return;
+  if (!speakQueue.length) return;
+  speakBusy = true;
+  holdMic(true);
+  const text = speakQueue.shift();
+  const my = ++speakGen;
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = "es-MX";
+  u.lang = pickSpeechLang();
   const v = pickVoice();
   if (v) u.voice = v;
   u.rate = 1.02;
+  const finish = () => {
+    if (my !== speakGen || !speakBusy) return;
+    speakBusy = false;
+    send({ action: "playback_done" });
+    pumpSpeak();
+  };
+  u.onend = finish;
+  u.onerror = finish;
+  setTimeout(finish, Math.min(40000, 1500 + text.length * 110));
   speechSynthesis.speak(u);
 }
 
@@ -116,7 +171,8 @@ async function playPcm(b64, sampleRate) {
   const src = playCtx.createBufferSource();
   src.buffer = buf;
   src.connect(playCtx.destination);
-  sendingMic = false;
+  holdMic(true);
+  src.onended = () => send({ action: "playback_done" });
   src.start();
 }
 
@@ -144,6 +200,66 @@ function floatTo16(f32) {
   return out;
 }
 
+function stopBrowserAsr() {
+  recActive = false;
+  if (!rec) return;
+  try {
+    rec.onend = null;
+    rec.onresult = null;
+    rec.stop();
+  } catch (_err) {
+    /* already stopped */
+  }
+  rec = null;
+}
+
+function startBrowserAsr() {
+  const Ctor = speechCtor();
+  if (!Ctor || !live || speaking || recActive) return false;
+  rec = new Ctor();
+  rec.lang = pickSpeechLang();
+  rec.interimResults = true;
+  rec.continuous = true;
+  rec.maxAlternatives = 1;
+  rec.onresult = (event) => {
+    let interim = "";
+    let finalText = "";
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      const piece = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += piece;
+      else interim += piece;
+    }
+    if (interim) {
+      hint.textContent = interim;
+      stateEl.textContent = ICONS.RECORDING;
+    }
+    const heard = finalText.trim();
+    if (!heard || heard === lastHeard) return;
+    lastHeard = heard;
+    hint.textContent = "Turno cerrado. Nova responde…";
+    holdMic(true);
+    send({ action: "simulate", text: heard });
+  };
+  rec.onerror = (ev) => {
+    if (ev.error === "no-speech" || ev.error === "aborted") return;
+    if (ev.error === "not-allowed") {
+      hint.textContent = "El navegador bloqueó el micrófono. Permítelo o escribe abajo.";
+    }
+  };
+  rec.onend = () => {
+    recActive = false;
+    if (live && dummy && !speaking) setTimeout(() => startBrowserAsr(), 280);
+  };
+  try {
+    rec.start();
+    recActive = true;
+    return true;
+  } catch (_err) {
+    recActive = false;
+    return false;
+  }
+}
+
 async function startMic() {
   micStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
@@ -156,7 +272,7 @@ async function startMic() {
     let peak = 0;
     for (let i = 0; i < input.length; i += 1) peak = Math.max(peak, Math.abs(input[i]));
     meter.style.width = `${Math.min(100, peak * 180)}%`;
-    if (!live || !sendingMic || speaking) return;
+    if (!live || !sendingMic || speaking || dummy) return;
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
     const at16k = resample(input, audioCtx.sampleRate, 16000);
     ws.send(floatTo16(at16k).buffer);
@@ -171,9 +287,20 @@ async function startMic() {
 function stopMic() {
   live = false;
   sendingMic = false;
+  speaking = false;
+  speakQueue = [];
+  speakBusy = false;
+  stopBrowserAsr();
+  try {
+    speechSynthesis.cancel();
+  } catch (_err) {
+    /* ignore */
+  }
   talk.setAttribute("aria-pressed", "false");
   talkLabel.textContent = "Hablar";
-  hint.textContent = "Pulsa Hablar y permite el micrófono.";
+  hint.textContent = dummy
+    ? "Pulsa Hablar. El navegador transcribe en español; Nova responde en voz."
+    : "Pulsa Hablar y permite el micrófono.";
   if (processor) processor.disconnect();
   if (audioCtx) audioCtx.close();
   if (micStream) micStream.getTracks().forEach((t) => t.stop());
@@ -189,14 +316,33 @@ talk.onclick = async () => {
     return;
   }
   try {
-    await startMic();
     live = true;
-    sendingMic = true;
     talk.setAttribute("aria-pressed", "true");
     talkLabel.textContent = "Escuchando…";
-    hint.textContent = "Habla. Al callar ~0.7 s se cierra el turno y Nova responde en los parlantes de este PC.";
     send({ action: "start" });
-  } catch (err) {
+    if (dummy) {
+      if (!speechCtor()) {
+        live = false;
+        talk.setAttribute("aria-pressed", "false");
+        talkLabel.textContent = "Hablar";
+        hint.textContent = "Este navegador no transcribe voz en demo (usa Chrome/Edge). Puedes escribir abajo.";
+        return;
+      }
+      lastHeard = "";
+      hint.textContent = "Habla en español. Al callar, el navegador cierra el turno.";
+      if (!startBrowserAsr()) {
+        live = false;
+        talk.setAttribute("aria-pressed", "false");
+        talkLabel.textContent = "Hablar";
+        hint.textContent = "No pude iniciar el reconocimiento de voz. Escribe abajo o prueba Chrome.";
+      }
+      return;
+    }
+    await startMic();
+    sendingMic = true;
+    hint.textContent = "Habla. Al callar ~0.7 s se cierra el turno y Nova responde en los parlantes de este PC.";
+  } catch (_err) {
+    live = false;
     hint.textContent = "No pude usar el micrófono. Permítalo en el navegador o escribe abajo.";
     addBubble("bot", "El navegador no dio acceso al micrófono. Puedes escribir el turno igual.");
   }
@@ -205,6 +351,7 @@ talk.onclick = async () => {
 $("send").onclick = () => {
   const text = $("say").value.trim();
   if (!text) return;
+  holdMic(true);
   send({ action: "simulate", text });
   $("say").value = "";
 };
@@ -217,6 +364,8 @@ $("say").addEventListener("keydown", (e) => {
 $("clear").onclick = () => {
   send({ action: "clear" });
   chat.innerHTML = "";
+  lastBubble = { role: "", text: "" };
+  lastHeard = "";
 };
 $("spk").onchange = (e) => send({ action: "speaker", value: e.target.checked });
 $("debug").onchange = (e) => send({ action: "debug", value: e.target.checked });
@@ -232,7 +381,8 @@ fetch("/api/status")
     if (s.state) stateEl.textContent = ICONS[s.state] || s.state;
     if (dummy) {
       banner.innerHTML =
-        "Modo demo en este servidor (sin Whisper/Ollama/Piper). El <strong>micrófono y la voz</strong> son de tu PC. Instala modelos en Windows para calidad real.";
+        "Modo demo: <strong>el navegador transcribe lo que dices</strong> (no Whisper) y habla la respuesta. Un turno a la vez, sin repetir la misma frase.";
+      hint.textContent = "Pulsa Hablar. El navegador transcribe en español; Nova responde en voz.";
     }
   })
   .catch(() => {});

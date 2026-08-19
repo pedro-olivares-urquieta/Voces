@@ -77,28 +77,36 @@ class SpeakerSink(AudioSink):
 class BrowserSink(AudioSink):
     """Reproduce en el navegador de TU PC: PCM + texto para speechSynthesis local."""
 
-    def __init__(self) -> None:
+    def __init__(self, await_client: bool = False) -> None:
         self._emit = None
         self._busy = False
         self._lock = threading.Lock()
+        self._done = threading.Event()
+        self._expect_s = 0.8
+        self.await_client = await_client
         self.played: list[np.ndarray] = []
 
     def bind(self, emit) -> None:
         self._emit = emit
+
+    def set_expected_speech(self, text: str) -> None:
+        n = len((text or "").strip())
+        self._expect_s = min(40.0, max(0.8, n / 12.0 + 0.6))
+
+    def notify_client_done(self) -> None:
+        self._done.set()
 
     def is_busy(self) -> bool:
         return self._busy
 
     def stop(self) -> None:
         self._busy = False
+        self._done.set()
 
     def play(self, samples: np.ndarray, sample_rate: int, turn: TurnContext | None = None) -> None:
         if turn is not None and turn.is_cancelled:
             return
         pcm = to_mono(to_float32(samples))
-        text = ""
-        if hasattr(samples, "text"):
-            text = str(getattr(samples, "text") or "")
         duration = float(pcm.size) / float(sample_rate or 16000) if pcm.size and sample_rate else 0.35
         payload: dict[str, Any] = {
             "sample_rate": int(sample_rate or 16000),
@@ -112,15 +120,18 @@ class BrowserSink(AudioSink):
 
             payload["pcm_b64"] = base64.b64encode(to_int16(pcm).tobytes()).decode("ascii")
             self.played.append(pcm)
-        with self._lock:
-            self._busy = True
-            try:
-                if self._emit is not None:
-                    self._emit("playback", **payload)
-                # Half-duplex: no aceptar un turno nuevo hasta que el audio "debiera" haber sonado.
+        timeout = min(40.0, max(duration, self._expect_s, 0.4))
+        self._busy = True
+        self._done.clear()
+        try:
+            if self._emit is not None:
+                self._emit("playback", **payload)
+            if self.await_client:
+                self._done.wait(timeout=timeout)
+            else:
                 time.sleep(min(max(duration, 0.15), 30.0))
-            finally:
-                self._busy = False
+        finally:
+            self._busy = False
 
 
 class NullSink(AudioSink):

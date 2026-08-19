@@ -180,10 +180,9 @@ class DummyASR:
         self._glossary = entries
 
     def transcribe(self, audio: np.ndarray, sample_rate: int, turn: TurnContext | None = None) -> Transcript:
-        from assistant.asr.filters import filter_transcript
-
         duration = float(np.asarray(audio).size) / float(sample_rate or 16000)
-        raw = (self.text or "").strip() or "Te escuché por el micrófono del navegador."
+        raw = (self.text or "").strip()
+        # Sin texto inyectado no hay transcripción: nunca inventar una frase fija.
         return filter_transcript(raw, duration_sec=max(duration, 0.5), glossary=self._glossary)
 
     def unload(self) -> None:
