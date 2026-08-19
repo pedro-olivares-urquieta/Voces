@@ -173,7 +173,7 @@ class DummyASR:
     model_id = "dummy"
 
     def __init__(self, text: str = "") -> None:
-        self._text = text
+        self.text = text
         self._glossary: list[tuple[str, str]] = []
 
     def set_glossary(self, entries: list[tuple[str, str]]) -> None:
@@ -183,7 +183,7 @@ class DummyASR:
         from assistant.asr.filters import filter_transcript
 
         duration = float(np.asarray(audio).size) / float(sample_rate or 16000)
-        return filter_transcript(self._text, duration_sec=max(duration, 0.5), glossary=self._glossary)
+        return filter_transcript(self.text, duration_sec=max(duration, 0.5), glossary=self._glossary)
 
     def unload(self) -> None:
         return None

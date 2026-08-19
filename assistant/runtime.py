@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from assistant.asr.faster_whisper import DummyASR, FasterWhisperASR
-from assistant.audio.capture import MicrophoneSource
+from assistant.audio.capture import MicrophoneSource, NullAudioSource
 from assistant.audio.playback import NullSink, SpeakerSink
 from assistant.config import AppConfig, PROJECT_ROOT, load_glossary, load_text_file
 from assistant.conversation.manager import ConversationManager
@@ -88,19 +88,29 @@ def build_runtime(
     )
 
     if source is None:
-        source = MicrophoneSource(
-            device=cfg.get("audio.microphone", "auto"),
-            target_sample_rate=int(cfg.get("audio.sample_rate", SAMPLE_RATE)),
-            block_ms=int(cfg.get("audio.capture_blocksize_ms", 32)),
-        )
+        if force_dummy:
+            source = NullAudioSource()
+        else:
+            try:
+                source = MicrophoneSource(
+                    device=cfg.get("audio.microphone", "auto"),
+                    target_sample_rate=int(cfg.get("audio.sample_rate", SAMPLE_RATE)),
+                    block_ms=int(cfg.get("audio.capture_blocksize_ms", 32)),
+                )
+            except Exception as exc:
+                get_logger().warning("Sin micrófono (%s). Modo simulación de texto.", exc)
+                source = NullAudioSource()
     if sink is None:
-        try:
-            sink = SpeakerSink(
-                device=cfg.get("audio.output", "auto"),
-                gain=float(cfg.get("audio.playback_gain", 1.0)),
-            )
-        except Exception:
+        if force_dummy:
             sink = NullSink()
+        else:
+            try:
+                sink = SpeakerSink(
+                    device=cfg.get("audio.output", "auto"),
+                    gain=float(cfg.get("audio.playback_gain", 1.0)),
+                )
+            except Exception:
+                sink = NullSink()
 
     speaker: SpeakerVerifier
     enroll_dir = cfg.path("speaker.enrollment_dir")

@@ -74,7 +74,26 @@ Voces Piper LATAM candidatas (escuchar con `python -m assistant.tts_demo`, no el
 
 Lee `THIRD_PARTY_NOTICES.md` y la MODEL_CARD de cada voz.
 
-## Comandos
+## Cómo probarlo
+
+### En tu Windows (voz real)
+
+```powershell
+python -m assistant.doctor
+python -m assistant.devices --test
+python -m assistant.main
+```
+
+### En esta nube / sin micrófono
+
+No hay micrófono ni parlantes. El camino soportado es **simular el turno en texto** (mismo pipeline, ASR dummy + Echo LLM si no hay Ollama):
+
+```bash
+python -m assistant.demo
+python -m assistant.main --text --dummy
+python -m assistant.main --ui --dummy --host 127.0.0.1 --port 8765
+# luego POST /api/simulate  {"text":"Hola, ¿me escuchas?"}
+```
 
 | Acción | Comando |
 | --- | --- |

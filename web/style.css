@@ -34,6 +34,6 @@ button:hover, .btn:hover { border-color: var(--accent); }
 article, section { background: var(--card); padding: 1rem; border-radius: 12px; margin-bottom: 1rem; }
 pre { white-space: pre-wrap; min-height: 4rem; }
 .meta { color: var(--muted); font-size: 0.95rem; }
-.hint { color: var(--muted); }
+.simulate textarea { width: 100%; margin: 0.4rem 0; }
 code { color: var(--accent); }
 @media (max-width: 800px) { .panes { grid-template-columns: 1fr; } }

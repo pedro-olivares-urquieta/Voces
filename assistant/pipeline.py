@@ -399,3 +399,29 @@ class VoicePipeline:
             if msg.get("role") == "assistant":
                 return msg.get("content") or ""
         return ""
+
+    def process_text(self, text: str) -> str:
+        """Salta mic/VAD/ASR. Sirve para demo en la nube y depuración."""
+        from assistant.asr.faster_whisper import DummyASR
+
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return ""
+        prev = self.rt.asr
+        dummy = DummyASR(cleaned)
+        dummy.set_glossary(self.rt.glossary)
+        self.rt.asr = dummy
+        try:
+            audio = np.zeros(int(SAMPLE_RATE * 1.2), dtype=np.float32)
+            utt = Utterance(
+                audio=audio,
+                sample_rate=SAMPLE_RATE,
+                started_at=0.0,
+                ended_at=1.2,
+                speech_ms=1200,
+                pre_roll_ms=0,
+                post_roll_ms=0,
+            )
+            return self.process_utterance_blocking(utt)
+        finally:
+            self.rt.asr = prev

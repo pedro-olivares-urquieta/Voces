@@ -36,7 +36,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=["fast", "balanced", "quality"], default=None)
     parser.add_argument("--config", default=None)
     parser.add_argument("--ui", action="store_true", help="Abrir UI web local (FastAPI)")
-    parser.add_argument("--dummy", action="store_true", help="Motores dummy (tests / sin modelos)")
+    parser.add_argument("--dummy", action="store_true", help="Motores dummy (tests / sin modelos / sin mic)")
+    parser.add_argument("--host", default=None, help="Host de la UI (en la nube: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=None)
+    parser.add_argument("--text", action="store_true", help="Chat por teclado (sin micrófono)")
     parser.add_argument("--push-to-talk", action="store_true")
     parser.add_argument("--debug", action="store_true")
     parser.add_argument("--no-warmup", action="store_true")
@@ -55,10 +58,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.ui:
         from assistant.api.server import serve
 
-        return serve(cfg)
+        return serve(cfg, dummy=args.dummy, host=args.host, port=args.port)
 
     print("Loading models...", flush=True)
     rt = build_runtime(cfg, force_dummy=args.dummy)
+    if args.text:
+        return _text_chat(rt)
     if cfg.get("app.warmup", True) and not args.no_warmup and not args.dummy:
         _warmup(rt)
     print(
@@ -79,6 +84,23 @@ def main(argv: list[str] | None = None) -> int:
         print("\nDeteniendo...", flush=True)
         pipeline.stop()
         return 0
+
+
+def _text_chat(rt) -> int:
+    from assistant.pipeline import VoicePipeline
+
+    pipe = VoicePipeline(rt)
+    print("READY (chat de texto, sin micrófono). Escribe una frase. 'salir' termina.", flush=True)
+    while True:
+        try:
+            line = input("tú> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if not line or line.lower() in {"salir", "exit", "quit"}:
+            return 0
+        answer = pipe.process_text(line)
+        print(f"nova> {answer}", flush=True)
 
 
 def _warmup(rt) -> None:

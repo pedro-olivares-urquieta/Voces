@@ -49,7 +49,19 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
             "vram_gb": None if hw is None else hw.vram_total_gb,
             "gpu": None if hw is None else hw.gpu_name,
             "offline": cfg_now.is_offline(),
+            "dummy": bool(getattr(app.state, "dummy", False)),
         }
+
+    @app.post("/api/simulate")
+    async def simulate(payload: dict[str, Any]) -> dict[str, Any]:
+        pipe: VoicePipeline | None = app.state.pipeline
+        if pipe is None:
+            return {"ok": False, "error": "pipeline no inicializado"}
+        text = str(payload.get("text") or "").strip()
+        if not text:
+            return {"ok": False, "error": "texto vacío"}
+        answer = await asyncio.to_thread(pipe.process_text, text)
+        return {"ok": True, "text": text, "answer": answer}
 
     @app.websocket("/ws")
     async def ws_endpoint(ws: WebSocket) -> None:
@@ -112,22 +124,41 @@ async def _handle_command(app: FastAPI, msg: dict[str, Any]) -> None:
         cfg.set("app.debug", bool(msg.get("value", False)))
     elif action == "mic":
         cfg.set("audio.microphone", msg.get("value", "auto"))
-    elif action == "speaker_device":
-        cfg.set("audio.output", msg.get("value", "auto"))
+    elif action == "simulate" and pipe is not None:
+        text = str(msg.get("text") or "").strip()
+        if text:
+            await asyncio.to_thread(pipe.process_text, text)
 
 
-def serve(cfg: AppConfig | None = None) -> int:
+def serve(
+    cfg: AppConfig | None = None,
+    *,
+    dummy: bool = False,
+    host: str | None = None,
+    port: int | None = None,
+) -> int:
     import uvicorn
+
+    from assistant.audio.capture import NullAudioSource
+    from assistant.audio.playback import NullSink
 
     cfg = cfg or load_config()
     setup_logging(str(cfg.get("app.log_level", "INFO")))
-    rt = build_runtime(cfg)
+    kwargs = {}
+    if dummy:
+        kwargs["source"] = NullAudioSource()
+        kwargs["sink"] = NullSink()
+        kwargs["force_dummy"] = True
+    rt = build_runtime(cfg, **kwargs)
     pipe = VoicePipeline(rt)
     app = create_app(cfg, pipe)
-    host = str(cfg.get("ui.host", "127.0.0.1"))
-    port = int(cfg.get("ui.port", 8765))
-    print(f"UI local: http://{host}:{port}", flush=True)
-    uvicorn.run(app, host=host, port=port, log_level="warning")
+    app.state.dummy = dummy
+    bind_host = host or str(cfg.get("ui.host", "127.0.0.1"))
+    bind_port = port if port is not None else int(cfg.get("ui.port", 8765))
+    print(f"UI: http://{bind_host}:{bind_port}  dummy={dummy}", flush=True)
+    if dummy:
+        print("Sin micrófono: escribe una frase en «Simular lo que dije» o POST /api/simulate", flush=True)
+    uvicorn.run(app, host=bind_host, port=bind_port, log_level="warning")
     return 0
 
 

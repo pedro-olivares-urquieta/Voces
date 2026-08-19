@@ -69,6 +69,20 @@ $("enroll").onclick = (e) => {
   alert("En una terminal local: python -m assistant.enroll\nLuego: python -m assistant.calibrate_speaker");
 };
 
+function simulateTurn() {
+  const text = $("say").value.trim();
+  if (!text) return;
+  send({ action: "simulate", text });
+}
+
+$("send").onclick = simulateTurn;
+$("say").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    simulateTurn();
+  }
+});
+
 fetch("/api/status")
   .then((r) => r.json())
   .then((s) => {

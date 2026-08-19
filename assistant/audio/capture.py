@@ -106,6 +106,26 @@ class MicrophoneSource(AudioSource):
         self._callback = None
 
 
+class NullAudioSource(AudioSource):
+    """Sin hardware: la UI/demo inyectan texto. Start no falla."""
+
+    kind = AudioSourceKind.MICROPHONE
+
+    def __init__(self) -> None:
+        self._callback: AudioCallback | None = None
+
+    @property
+    def sample_rate(self) -> int:
+        return SAMPLE_RATE
+
+    def start(self, callback: AudioCallback) -> None:
+        self._callback = callback
+        get_logger().info("AudioSource nulo (sin micrófono). Usa simulación de texto.")
+
+    def stop(self) -> None:
+        self._callback = None
+
+
 class FileAudioSource(AudioSource):
     """Fuente WAV/PCM para depuración y tests. No requiere micrófono."""
 
