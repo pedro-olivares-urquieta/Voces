@@ -1,0 +1,32 @@
+# Reproducible core + test stack used to validate this repository
+# (Python 3.12.3, Ubuntu 24.04 cloud agent, 2026-08-19).
+# Heavy ML wheels (torch, faster-whisper, speechbrain, piper-tts, silero-vad)
+# are NOT frozen here because they must match the local CUDA/CPU choice.
+# After a stable ML install on Windows:  pip freeze > benchmarks/results/pip-freeze.txt
+
+anyio==4.14.2
+click==8.4.2
+fastapi==0.141.1
+h11==0.16.0
+httpcore==1.0.9
+httpx==0.28.1
+numpy==2.5.2
+psutil==7.2.2
+pydantic==2.13.4
+pydantic_core==2.46.4
+pytest==9.1.1
+PyYAML==6.0.3
+scipy==1.18.0
+sounddevice==0.5.6
+starlette==1.6.0
+uvicorn==0.52.4
+websockets==17.0.1
+
+# ML identifiers (resolved at runtime; install via requirements-ml.txt):
+#   silero-vad          MIT        https://github.com/snakers4/silero-vad
+#   faster-whisper      MIT        https://github.com/SYSTRAN/faster-whisper
+#   CTranslate2         MIT        https://github.com/OpenNMT/CTranslate2
+#   piper-tts / piper1  MIT        https://github.com/OHF-Voice/piper1-gpl
+#   speechbrain         Apache-2.0 https://github.com/speechbrain/speechbrain
+#   ollama runtime      MIT        local HTTP http://127.0.0.1:11434
+#   qwen3.5:4b          Apache-2.0 https://ollama.com/library/qwen3.5:4b

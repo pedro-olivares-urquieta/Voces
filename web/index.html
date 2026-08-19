@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Voces — asistente local</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Voces</h1>
+    <p class="tag">Local · privado · $0 · español chileno</p>
+    <div id="state" class="state">IDLE</div>
+  </header>
+  <section class="controls">
+    <button id="start">Start</button>
+    <button id="stop">Stop</button>
+    <button id="mute">Mute</button>
+    <button id="clear">Clear conversation</button>
+    <a class="btn" href="#" id="enroll">Enroll voice</a>
+    <label><input type="checkbox" id="spk" /> Speaker verification</label>
+    <label><input type="checkbox" id="debug" /> Debug</label>
+    <label>Perfil
+      <select id="profile">
+        <option value="fast">FAST</option>
+        <option value="balanced" selected>BALANCED</option>
+        <option value="quality">QUALITY</option>
+      </select>
+    </label>
+    <label>Mic
+      <input id="mic" placeholder="auto o índice" />
+    </label>
+    <label>Speaker
+      <input id="spkdev" placeholder="auto o índice" />
+    </label>
+  </section>
+  <section class="meta" id="meta">
+    perfil — · ASR — · LLM — · TTS — · VRAM —
+  </section>
+  <section class="panes">
+    <article>
+      <h2>Lo que dije</h2>
+      <pre id="user"></pre>
+    </article>
+    <article>
+      <h2>Respuesta</h2>
+      <pre id="assistant"></pre>
+    </article>
+  </section>
+  <section>
+    <h2>Latencias</h2>
+    <pre id="metrics"></pre>
+  </section>
+  <p class="hint">Enrollment: en una terminal corre <code>python -m assistant.enroll</code>. La UI no sube audio a internet.</p>
+  <script src="/static/app.js"></script>
+</body>
+</html>

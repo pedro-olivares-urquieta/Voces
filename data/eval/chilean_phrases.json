@@ -1,0 +1,28 @@
+{
+  "language": "es-CL",
+  "notes": "Transcripciones de referencia. Graba cada id con python -m assistant.eval_record y escribe el texto real si te desvías del prompt.",
+  "cases": [
+    {"id": "rapida_01", "tag": "habla rápida", "text": "Oye cachai que tengo que salir al tiro porque se me hace tarde."},
+    {"id": "baja_01", "tag": "habla baja", "text": "Estoy hablando bajito cerca del micrófono para probar el reconocimiento."},
+    {"id": "fuerte_01", "tag": "habla fuerte", "text": "Ahora hablo más fuerte sin gritar para ver si satura el audio."},
+    {"id": "distancia_01", "tag": "distancia del micrófono", "text": "Me alejo un poco del computador y sigo hablando en español chileno."},
+    {"id": "teclado_01", "tag": "ruido de teclado", "text": "Sigo hablando mientras tecleo un poco para meter ruido de fondo."},
+    {"id": "musica_01", "tag": "música de fondo", "text": "Hay música atrás pero igual te pido que transcribas esta frase."},
+    {"id": "silencio_01", "tag": "silencios largos", "text": "Primero digo esto. Después espero. Y termino la idea."},
+    {"id": "corta_01", "tag": "frases cortas", "text": "Sí."},
+    {"id": "corta_02", "tag": "frases cortas", "text": "Al tiro."},
+    {"id": "corta_03", "tag": "frases cortas", "text": "Cachai."},
+    {"id": "larga_01", "tag": "frases de 30 segundos", "text": "Quiero contarte el plan de la tarde: primero revisamos el FortiGate, después SentinelOne y Action1, luego afino el Jazz Bass con el Markbass y el Aguilar, y si queda tiempo escuchamos a Thelonious y Bergonzi. No hace falta que lo anotes todo de una, pero la idea es que el modelo aguante una frase larga en español chileno sin cortarla a la mitad."},
+    {"id": "numeros_01", "tag": "números", "text": "El puerto es el 443 y la VLAN 30 tiene 24 equipos."},
+    {"id": "fechas_01", "tag": "fechas", "text": "La reunión quedó para el 19 de agosto de 2026 a las 9 de la mañana."},
+    {"id": "direccion_01", "tag": "direcciones", "text": "Vivo cerca de Avenida Providencia mil doscientos, departamento 45 B."},
+    {"id": "siglas_01", "tag": "siglas", "text": "Hay que revisar VPN, DNS, MFA y el SSID de la red invitada."},
+    {"id": "nombres_01", "tag": "nombres propios", "text": "Thelonious Monk, Jerry Bergonzi, Markbass, Aguilar y MusicMan Jazz Bass."},
+    {"id": "chileno_01", "tag": "chilenismos", "text": "Oye weón, esa wea está bacán, consígueme unas lucas pa la pega."},
+    {"id": "chileno_02", "tag": "chilenismos", "text": "Estaba fome el carrete, el pololo llegó al tiro con los completos."},
+    {"id": "mixto_01", "tag": "inglés mezclado", "text": "Tengo que hacer el deploy del firewall y después el soundcheck del MIDI."},
+    {"id": "tech_01", "tag": "vocabulario técnico", "text": "Revisa el FortiGate, SentinelOne y Action1 antes de tocar el switch."},
+    {"id": "music_01", "tag": "vocabulario musical", "text": "El Jazz Bass por el Markbass con el Aguilar suena más redondo en el MIDI."},
+    {"id": "pausa_01", "tag": "pausa interna", "text": "Quiero que busques la información del proyecto."}
+  ]
+}

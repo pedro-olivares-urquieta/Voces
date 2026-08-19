@@ -1,0 +1,27 @@
+# Copia este archivo a config/user.yaml para personalizar sin tocar default.yaml.
+# config/user.yaml está en .gitignore.
+
+profile: balanced
+
+audio:
+  microphone: auto
+  output: auto
+
+speaker:
+  enabled: false
+  threshold: 0.35
+
+asr:
+  model: auto
+
+llm:
+  model: auto
+
+tts:
+  voice: auto
+  speed: 1.0
+
+privacy:
+  save_audio: false
+  save_transcripts: true
+  save_conversations: true

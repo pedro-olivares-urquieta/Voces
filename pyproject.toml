@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voces"
+version = "0.1.0"
+description = "Asistente de voz local, gratuito y privado (español chileno)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Voces" }]
+keywords = ["voice", "assistant", "whisper", "ollama", "piper", "offline"]
+classifiers = [
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+  "numpy>=1.26,<3",
+  "PyYAML>=6.0.1",
+  "psutil>=5.9.8",
+  "httpx>=0.27.0",
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.30.0",
+  "websockets>=12.0",
+  "sounddevice>=0.5.0",
+  "scipy>=1.11.0",
+]
+
+[project.optional-dependencies]
+vad = ["silero-vad>=5.1.2", "onnxruntime>=1.17.0"]
+asr = ["faster-whisper>=1.1.0"]
+speaker = ["torch>=2.2.0", "torchaudio>=2.2.0", "speechbrain>=1.0.0"]
+tts = ["piper-tts>=1.3.0"]
+dev = ["pytest>=8.0.0"]
+all = [
+  "voces[vad,asr,speaker,tts,dev]",
+]
+
+[project.scripts]
+voces = "assistant.main:main"
+voces-doctor = "assistant.doctor:main"
+voces-devices = "assistant.devices:main"
+voces-enroll = "assistant.enroll:main"
+
+[tool.setuptools.packages.find]
+include = ["assistant*"]
+
+[tool.setuptools.package-data]
+assistant = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+markers = [
+  "slow: tests that load optional ML models",
+  "hardware: tests that need a microphone or GPU",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"

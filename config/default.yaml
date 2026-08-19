@@ -1,0 +1,115 @@
+# Punto de partida — no es un resultado sagrado. Ajustar con doctor/benchmarks.
+app:
+  name: Nova
+  wake_word: "oye nova"
+  wake_word_enabled: false
+  language: es
+  locale: es-CL
+  log_level: INFO
+  debug: false
+  offline_mode: false
+  warmup: true
+  push_to_talk: false
+  push_to_talk_key: F8
+  barge_in: false
+
+profile: balanced
+
+audio:
+  sample_rate: 16000
+  channels: 1
+  dtype: float32
+  capture_blocksize_ms: 32
+  microphone: auto
+  output: auto
+  input_gain: 1.0
+  playback_gain: 1.0
+  ring_buffer_seconds: 60
+
+vad:
+  engine: silero
+  threshold: 0.5
+  neg_threshold: 0.35
+  min_speech_ms: 250
+  min_silence_ms: 700
+  pre_roll_ms: 350
+  post_roll_ms: 150
+  max_utterance_seconds: 45
+  min_utterance_ms: 280
+
+speaker:
+  enabled: false
+  engine: ecapa
+  threshold: 0.35
+  unknown_policy: reject   # reject | notify
+  parallel_with_asr: true
+  enrollment_dir: data/speaker_embeddings
+
+asr:
+  engine: faster-whisper
+  model: auto
+  language: es
+  task: transcribe
+  device: auto
+  compute_type: auto
+  beam_size: 3
+  condition_on_previous_text: false
+  initial_prompt_from_glossary: true
+  hotwords_from_glossary: true
+  no_speech_threshold: 0.6
+  log_prob_threshold: -1.0
+  compression_ratio_threshold: 2.4
+  min_avg_logprob: -1.2
+  hallucination_filter: true
+
+llm:
+  provider: ollama
+  host: http://127.0.0.1:11434
+  model: auto
+  temperature: 0.6
+  keep_alive: 10m
+  think: false
+  num_ctx: 4096
+  max_tokens: 512
+  spoken_style: true
+
+tts:
+  engine: piper
+  voice: auto
+  speed: 1.0
+  sentence_streaming: true
+  candidate_voices:
+    - es_MX-ald-medium
+    - es_MX-claude-high
+    - es_AR-daniela-high
+
+vram:
+  strategy: auto          # auto | A | B | C | D
+  asr_on_gpu: auto
+  llm_on_gpu: auto
+  unload_asr_before_llm: auto
+
+conversation:
+  token_budget: 2800
+  keep_last_turns: 8
+  persist: true
+  summarize: true
+
+privacy:
+  save_audio: false
+  save_transcripts: true
+  save_conversations: true
+  telemetry: false
+
+storage:
+  sqlite_path: data/conversations.db
+
+ui:
+  host: 127.0.0.1
+  port: 8765
+
+paths:
+  models: models
+  logs: logs
+  glossary: config/glossary.txt
+  system_prompt: config/system_prompt.txt
