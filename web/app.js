@@ -32,7 +32,8 @@ let playCtx;
 let speaking = false;
 
 function connect() {
-  ws = new WebSocket(`ws://${location.host}/ws`);
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
   ws.binaryType = "arraybuffer";
   ws.onopen = () => send({ action: "start" });
   ws.onclose = () => setTimeout(connect, 800);

@@ -94,6 +94,15 @@ python -m assistant.main --ui --dummy --host 0.0.0.0 --port 8765
 
 Abre `http://127.0.0.1:8765` (en tu Windows, el mismo comando). Pulsa **Hablar**, permite el mic, habla, espera el silencio. La respuesta suena en tus parlantes (voz del sistema en modo demo; Piper cuando hay modelos).
 
+Para un enlace HTTPS público (túnel clickeable, celular o cualquier PC):
+
+```bash
+python -m assistant.main --ui --dummy --host 0.0.0.0 --port 8765
+./scripts/public_tunnel.sh
+```
+
+Copia el `https://….trycloudflare.com` que imprime cloudflared. El navegador usa `wss://` cuando la página es HTTPS.
+
 También puedes escribir el turno si el micrófono no está permitido.
 
 | Acción | Comando |

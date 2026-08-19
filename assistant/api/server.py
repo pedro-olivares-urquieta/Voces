@@ -186,7 +186,14 @@ def serve(
     bind_port = port if port is not None else int(cfg.get("ui.port", 8765))
     print(f"UI web: http://127.0.0.1:{bind_port}  (mic/parlantes = tu navegador)", flush=True)
     print(f"bind {bind_host}:{bind_port}  dummy={dummy}", flush=True)
-    uvicorn.run(app, host=bind_host, port=bind_port, log_level="warning")
+    uvicorn.run(
+        app,
+        host=bind_host,
+        port=bind_port,
+        log_level="warning",
+        proxy_headers=True,
+        forwarded_allow_ips="*",
+    )
     return 0
 
 
