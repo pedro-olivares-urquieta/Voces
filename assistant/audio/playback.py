@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import threading
+import time
+from typing import Any
 
 import numpy as np
 
@@ -68,6 +70,55 @@ class SpeakerSink(AudioSink):
                 sd.play(pcm, samplerate=sample_rate, device=device_index, blocking=True)
             except Exception:
                 get_logger().exception("falló la reproducción")
+            finally:
+                self._busy = False
+
+
+class BrowserSink(AudioSink):
+    """Reproduce en el navegador de TU PC: PCM + texto para speechSynthesis local."""
+
+    def __init__(self) -> None:
+        self._emit = None
+        self._busy = False
+        self._lock = threading.Lock()
+        self.played: list[np.ndarray] = []
+
+    def bind(self, emit) -> None:
+        self._emit = emit
+
+    def is_busy(self) -> bool:
+        return self._busy
+
+    def stop(self) -> None:
+        self._busy = False
+
+    def play(self, samples: np.ndarray, sample_rate: int, turn: TurnContext | None = None) -> None:
+        if turn is not None and turn.is_cancelled:
+            return
+        pcm = to_mono(to_float32(samples))
+        text = ""
+        if hasattr(samples, "text"):
+            text = str(getattr(samples, "text") or "")
+        duration = float(pcm.size) / float(sample_rate or 16000) if pcm.size and sample_rate else 0.35
+        payload: dict[str, Any] = {
+            "sample_rate": int(sample_rate or 16000),
+            "turn_id": turn.turn_id if turn else None,
+            "duration_sec": duration,
+        }
+        if pcm.size:
+            import base64
+
+            from assistant.audio.preprocessing import to_int16
+
+            payload["pcm_b64"] = base64.b64encode(to_int16(pcm).tobytes()).decode("ascii")
+            self.played.append(pcm)
+        with self._lock:
+            self._busy = True
+            try:
+                if self._emit is not None:
+                    self._emit("playback", **payload)
+                # Half-duplex: no aceptar un turno nuevo hasta que el audio "debiera" haber sonado.
+                time.sleep(min(max(duration, 0.15), 30.0))
             finally:
                 self._busy = False
 

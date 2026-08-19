@@ -183,7 +183,8 @@ class DummyASR:
         from assistant.asr.filters import filter_transcript
 
         duration = float(np.asarray(audio).size) / float(sample_rate or 16000)
-        return filter_transcript(self.text, duration_sec=max(duration, 0.5), glossary=self._glossary)
+        raw = (self.text or "").strip() or "Te escuché por el micrófono del navegador."
+        return filter_transcript(raw, duration_sec=max(duration, 0.5), glossary=self._glossary)
 
     def unload(self) -> None:
         return None

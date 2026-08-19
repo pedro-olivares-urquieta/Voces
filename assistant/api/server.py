@@ -1,14 +1,14 @@
-"""UI local FastAPI + WebSocket. Solo 127.0.0.1. Sin telemetría."""
+"""UI web: el micrófono y los parlantes son los de TU PC (navegador)."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 from typing import Any
 
+import numpy as np
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from assistant.config import PROJECT_ROOT, AppConfig, load_config
@@ -25,6 +25,7 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
     app.state.cfg = cfg
     app.state.pipeline = pipeline
     app.state.clients: list[WebSocket] = []
+    app.state.dummy = False
 
     if WEB_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
@@ -50,6 +51,7 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
             "gpu": None if hw is None else hw.gpu_name,
             "offline": cfg_now.is_offline(),
             "dummy": bool(getattr(app.state, "dummy", False)),
+            "audio": "browser",
         }
 
     @app.post("/api/simulate")
@@ -57,6 +59,8 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
         pipe: VoicePipeline | None = app.state.pipeline
         if pipe is None:
             return {"ok": False, "error": "pipeline no inicializado"}
+        if not pipe.running.is_set():
+            pipe.start()
         text = str(payload.get("text") or "").strip()
         if not text:
             return {"ok": False, "error": "texto vacío"}
@@ -76,10 +80,22 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
         pipe: VoicePipeline | None = app.state.pipeline
         if pipe is not None:
             pipe.on_event(forward)
+            sink = getattr(pipe.rt, "sink", None)
+            bind = getattr(sink, "bind", None)
+            if callable(bind):
+                bind(pipe.emit)
         try:
             while True:
-                raw = await ws.receive_text()
-                await _handle_command(app, json.loads(raw))
+                message = await ws.receive()
+                if message.get("type") == "websocket.disconnect":
+                    break
+                data = message.get("bytes")
+                if data:
+                    await _handle_pcm(app, data)
+                    continue
+                text = message.get("text")
+                if text:
+                    await _handle_command(app, json.loads(text))
         except WebSocketDisconnect:
             pass
         except Exception:
@@ -89,6 +105,20 @@ def create_app(cfg: AppConfig | None = None, pipeline: VoicePipeline | None = No
                 app.state.clients.remove(ws)
 
     return app
+
+
+async def _handle_pcm(app: FastAPI, data: bytes) -> None:
+    pipe: VoicePipeline | None = app.state.pipeline
+    if pipe is None:
+        return
+    if not pipe.running.is_set():
+        pipe.start()
+    src = pipe.rt.source
+    push = getattr(src, "push", None)
+    if not callable(push):
+        return
+    pcm = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+    await asyncio.to_thread(push, pcm, 16000)
 
 
 async def _broadcast(app: FastAPI, message: str) -> None:
@@ -122,9 +152,9 @@ async def _handle_command(app: FastAPI, msg: dict[str, Any]) -> None:
         cfg.set("profile", str(msg.get("value", "balanced")))
     elif action == "debug":
         cfg.set("app.debug", bool(msg.get("value", False)))
-    elif action == "mic":
-        cfg.set("audio.microphone", msg.get("value", "auto"))
     elif action == "simulate" and pipe is not None:
+        if not pipe.running.is_set():
+            pipe.start()
         text = str(msg.get("text") or "").strip()
         if text:
             await asyncio.to_thread(pipe.process_text, text)
@@ -139,25 +169,23 @@ def serve(
 ) -> int:
     import uvicorn
 
-    from assistant.audio.capture import NullAudioSource
-    from assistant.audio.playback import NullSink
+    from assistant.audio.capture import PushAudioSource
+    from assistant.audio.playback import BrowserSink
 
     cfg = cfg or load_config()
     setup_logging(str(cfg.get("app.log_level", "INFO")))
-    kwargs = {}
-    if dummy:
-        kwargs["source"] = NullAudioSource()
-        kwargs["sink"] = NullSink()
-        kwargs["force_dummy"] = True
-    rt = build_runtime(cfg, **kwargs)
+    source = PushAudioSource()
+    sink = BrowserSink()
+    rt = build_runtime(cfg, source=source, sink=sink, force_dummy=dummy)
     pipe = VoicePipeline(rt)
+    sink.bind(pipe.emit)
+    pipe.start()
     app = create_app(cfg, pipe)
     app.state.dummy = dummy
-    bind_host = host or str(cfg.get("ui.host", "127.0.0.1"))
+    bind_host = host or "0.0.0.0"
     bind_port = port if port is not None else int(cfg.get("ui.port", 8765))
-    print(f"UI: http://{bind_host}:{bind_port}  dummy={dummy}", flush=True)
-    if dummy:
-        print("Sin micrófono: escribe una frase en «Simular lo que dije» o POST /api/simulate", flush=True)
+    print(f"UI web: http://127.0.0.1:{bind_port}  (mic/parlantes = tu navegador)", flush=True)
+    print(f"bind {bind_host}:{bind_port}  dummy={dummy}", flush=True)
     uvicorn.run(app, host=bind_host, port=bind_port, log_level="warning")
     return 0
 

@@ -365,6 +365,7 @@ class VoicePipeline:
         except Exception:
             pass
         self.emit("synthesizing", text=text)
+        self.emit("speak_text", text=text)
         t0 = time.perf_counter()
         try:
             audio = self.rt.tts.synthesize(text, turn)
@@ -386,6 +387,13 @@ class VoicePipeline:
             if dur > 0:
                 metrics.tts_rtf = (tts_ms / 1000.0) / dur
             self.rt.sink.play(audio.samples, audio.sample_rate, turn)
+        elif self.turns.is_active(turn):
+            try:
+                self.sm.transition(AssistantState.SPEAKING)
+            except Exception:
+                pass
+            self.emit("speaking")
+            self.rt.sink.play(np.zeros(0, dtype=np.float32), 16000, turn)
 
     def _discard_audio(self, audio: np.ndarray) -> None:
         discard_audio_if_needed(bool(self.rt.cfg.get("privacy.save_audio", False)), audio)

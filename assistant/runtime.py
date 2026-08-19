@@ -140,7 +140,7 @@ def build_runtime(
 
     asr: ASREngine
     if force_dummy:
-        asr = DummyASR("Hola, ¿me escuchas?")
+        asr = DummyASR("")
     else:
         try:
             asr = FasterWhisperASR(

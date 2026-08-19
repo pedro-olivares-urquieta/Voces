@@ -18,6 +18,7 @@ def test_ui_status_and_index():
     page = client.get("/")
     assert page.status_code == 200
     assert "Voces" in page.text
+    assert "Hablar" in page.text
     assert "Simular lo que dije" in page.text
 
 

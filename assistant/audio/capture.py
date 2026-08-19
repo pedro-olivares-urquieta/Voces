@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import Any
 
@@ -124,6 +125,55 @@ class NullAudioSource(AudioSource):
 
     def stop(self) -> None:
         self._callback = None
+
+
+class PushAudioSource(AudioSource):
+    """Micrófono del navegador (u otro cliente) empuja PCM hacia el pipeline."""
+
+    kind = AudioSourceKind.MICROPHONE
+
+    def __init__(self, *, block_ms: int = 32) -> None:
+        self._callback: AudioCallback | None = None
+        self._block = max(1, int(SAMPLE_RATE * (block_ms / 1000.0)))
+        self._pending = np.zeros(0, dtype=np.float32)
+        self._t0 = time.monotonic()
+        self._lock = threading.Lock()
+
+    @property
+    def sample_rate(self) -> int:
+        return SAMPLE_RATE
+
+    def start(self, callback: AudioCallback) -> None:
+        self._callback = callback
+        self._t0 = time.monotonic()
+        get_logger().info("AudioSource web: el micrófono es el del navegador de tu PC")
+
+    def stop(self) -> None:
+        self._callback = None
+        with self._lock:
+            self._pending = np.zeros(0, dtype=np.float32)
+
+    def push(self, samples: np.ndarray, sample_rate: int = SAMPLE_RATE) -> None:
+        if self._callback is None:
+            return
+        pcm = ensure_16k_mono_float32(samples, sample_rate)
+        if pcm.size == 0:
+            return
+        with self._lock:
+            self._pending = np.concatenate([self._pending, pcm])
+            pending = self._pending
+            hop = self._block
+            frames: list[np.ndarray] = []
+            while pending.size >= hop:
+                frames.append(pending[:hop].copy())
+                pending = pending[hop:]
+            self._pending = pending
+        t = time.monotonic() - self._t0
+        hop_s = hop / float(SAMPLE_RATE)
+        for i, frame in enumerate(frames):
+            self._callback(
+                AudioChunk(samples=frame, sample_rate=SAMPLE_RATE, timestamp_sec=t + i * hop_s)
+            )
 
 
 class FileAudioSource(AudioSource):

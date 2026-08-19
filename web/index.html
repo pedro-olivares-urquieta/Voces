@@ -3,61 +3,59 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Voces — asistente local</title>
+  <title>Voces</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header>
-    <h1>Voces</h1>
-    <p class="tag">Local · privado · $0 · español chileno</p>
-    <div id="state" class="state">IDLE</div>
-  </header>
-  <section class="controls">
-    <button id="start">Start</button>
-    <button id="stop">Stop</button>
-    <button id="mute">Mute</button>
-    <button id="clear">Clear conversation</button>
-    <a class="btn" href="#" id="enroll">Enroll voice</a>
-    <label><input type="checkbox" id="spk" /> Speaker verification</label>
-    <label><input type="checkbox" id="debug" /> Debug</label>
-    <label>Perfil
-      <select id="profile">
-        <option value="fast">FAST</option>
-        <option value="balanced" selected>BALANCED</option>
-        <option value="quality">QUALITY</option>
-      </select>
-    </label>
-    <label>Mic
-      <input id="mic" placeholder="auto o índice" />
-    </label>
-    <label>Speaker
-      <input id="spkdev" placeholder="auto o índice" />
-    </label>
-  </section>
-  <section class="meta" id="meta">
-    perfil — · ASR — · LLM — · TTS — · VRAM —
-  </section>
-  <section class="simulate">
-    <h2>Simular lo que dije (sin micrófono)</h2>
-    <p class="hint">En esta nube no hay micrófono. Escribe como si hablaras y se recorre ASR→LLM→TTS (dummy si no hay modelos).</p>
-    <textarea id="say" rows="2" placeholder="Hola, ¿me escuchas?"></textarea>
-    <button id="send">Enviar turno</button>
-  </section>
-  <section class="panes">
-    <article>
-      <h2>Lo que dije</h2>
-      <pre id="user"></pre>
-    </article>
-    <article>
-      <h2>Respuesta</h2>
-      <pre id="assistant"></pre>
-    </article>
-  </section>
-  <section>
-    <h2>Latencias</h2>
-    <pre id="metrics"></pre>
-  </section>
-  <p class="hint">Enrollment: en una terminal corre <code>python -m assistant.enroll</code>. La UI no sube audio a internet.</p>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Voces</h1>
+        <p class="tag">Tu PC habla con el asistente local · sin APIs de pago</p>
+      </div>
+      <div id="state" class="state">IDLE</div>
+    </header>
+
+    <p class="banner" id="banner">
+      El micrófono y los parlantes son los de <strong>este computador</strong> (el navegador).
+      El cerebro (VAD, Whisper, LLM, Piper) corre en el servidor local.
+    </p>
+
+    <section class="stage">
+      <button type="button" id="talk" class="orb" aria-pressed="false">
+        <span class="orb-icon">🎤</span>
+        <span class="orb-label" id="talkLabel">Hablar</span>
+      </button>
+      <div class="meter"><i id="meter"></i></div>
+      <p class="hint" id="hint">Pulsa Hablar y permite el micrófono. Calla un momento al terminar: el VAD cierra el turno.</p>
+    </section>
+
+    <section class="chat" id="chat" aria-live="polite"></section>
+
+    <section class="composer">
+      <label class="sr" for="say">Simular lo que dije</label>
+      <textarea id="say" rows="2" placeholder="O escribe aquí: Hola, ¿me escuchas?"></textarea>
+      <button type="button" id="send">Enviar</button>
+    </section>
+
+    <details class="settings">
+      <summary>Ajustes</summary>
+      <div class="controls">
+        <button type="button" id="clear">Clear conversation</button>
+        <label><input type="checkbox" id="spk" /> Speaker verification</label>
+        <label><input type="checkbox" id="debug" /> Debug</label>
+        <label>Perfil
+          <select id="profile">
+            <option value="fast">FAST</option>
+            <option value="balanced" selected>BALANCED</option>
+            <option value="quality">QUALITY</option>
+          </select>
+        </label>
+      </div>
+      <p class="meta" id="meta">perfil —</p>
+      <pre id="metrics" class="metrics"></pre>
+    </details>
+  </div>
   <script src="/static/app.js"></script>
 </body>
 </html>

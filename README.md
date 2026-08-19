@@ -84,16 +84,17 @@ python -m assistant.devices --test
 python -m assistant.main
 ```
 
-### En esta nube / sin micrófono
+### En esta nube / en tu PC (web)
 
-No hay micrófono ni parlantes. El camino soportado es **simular el turno en texto** (mismo pipeline, ASR dummy + Echo LLM si no hay Ollama):
+El micrófono y los parlantes son los **del navegador de tu computador**. El servidor solo procesa:
 
 ```bash
-python -m assistant.demo
-python -m assistant.main --text --dummy
-python -m assistant.main --ui --dummy --host 127.0.0.1 --port 8765
-# luego POST /api/simulate  {"text":"Hola, ¿me escuchas?"}
+python -m assistant.main --ui --dummy --host 0.0.0.0 --port 8765
 ```
+
+Abre `http://127.0.0.1:8765` (en tu Windows, el mismo comando). Pulsa **Hablar**, permite el mic, habla, espera el silencio. La respuesta suena en tus parlantes (voz del sistema en modo demo; Piper cuando hay modelos).
+
+También puedes escribir el turno si el micrófono no está permitido.
 
 | Acción | Comando |
 | --- | --- |
